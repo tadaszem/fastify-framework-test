@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saved CSV Files | Receipt Parser</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(to bottom right, #eff6ff, #e0e7ff);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+    .header {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .title { font-size: 24px; font-weight: bold; color: #1f2937; }
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 14px;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-secondary { background: white; border: 1px solid #d1d5db; color: #374151; }
+    .btn-secondary:hover { background: #f9fafb; }
+    .panel {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .panel-title { font-size: 18px; font-weight: 600; color: #1f2937; margin-bottom: 16px; }
+    .file-list { list-style: none; }
+    .file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      gap: 16px;
+    }
+    .file-item:last-child { margin-bottom: 0; }
+    .file-info { flex: 1; min-width: 0; }
+    .file-name { font-weight: 500; color: #1f2937; }
+    .file-meta { font-size: 12px; color: #6b7280; margin-top: 4px; }
+    .file-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .btn-download {
+      background: #2563eb;
+      color: white;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .btn-download:hover { background: #1d4ed8; }
+    .empty { color: #9ca3af; text-align: center; padding: 32px; }
+    .loading { color: #6b7280; text-align: center; padding: 32px; }
+    .error { color: #dc2626; text-align: center; padding: 16px; background: #fef2f2; border-radius: 8px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 class="title">Saved CSV Files</h1>
+      <a href="/" class="btn btn-secondary">← Back to Parser</a>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title">Saved files</h2>
+      <div id="content">
+        <div class="loading" id="loading">Loading…</div>
+        <ul class="file-list" id="fileList" style="display: none;"></ul>
+        <div class="empty" id="empty" style="display: none;">No saved files yet.</div>
+        <div class="error" id="error" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadFiles() {
+      const loading = document.getElementById('loading');
+      const fileList = document.getElementById('fileList');
+      const empty = document.getElementById('empty');
+      const errorEl = document.getElementById('error');
+
+      loading.style.display = 'block';
+      fileList.style.display = 'none';
+      empty.style.display = 'none';
+      errorEl.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/files');
+        if (!res.ok) throw new Error('Failed to load files');
+        const files = await res.json();
+
+        loading.style.display = 'none';
+        if (files.length === 0) {
+          empty.style.display = 'block';
+          return;
+        }
+
+        fileList.innerHTML = files.map((f) => {
+          const date = new Date(f.savedAt).toLocaleString();
+          const size = f.size < 1024 ? `${f.size} B` : `${(f.size / 1024).toFixed(1)} KB`;
+          return `
+            <li class="file-item">
+              <div class="file-info">
+                <div class="file-name">${escapeHtml(f.name)}</div>
+                <div class="file-meta">${date} · ${size}</div>
+              </div>
+              <div class="file-actions">
+                <a href="/api/files/${encodeURIComponent(f.name)}" class="btn-download" download>Download</a>
+              </div>
+            </li>
+          `;
+        }).join('');
+        fileList.style.display = 'block';
+      } catch (err) {
+        loading.style.display = 'none';
+        errorEl.textContent = err.message || 'Something went wrong.';
+        errorEl.style.display = 'block';
+      }
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    loadFiles();
+  </script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Receipt Parser</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(to bottom right, #eff6ff, #e0e7ff);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+    .header {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      margin-bottom: 24px;
+    }
+    .title { font-size: 30px; font-weight: bold; color: #1f2937; margin-bottom: 8px; }
+    .subtitle { color: #6b7280; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    .panel {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .panel-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1f2937;
+      margin-bottom: 16px;
+    }
+    textarea {
+      width: 100%;
+      height: 384px;
+      padding: 16px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 14px;
+      resize: none;
+    }
+    .button-group { display: flex; gap: 12px; margin-top: 16px; }
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 14px;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-primary { flex: 1; background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-success { flex: 1; background: #16a34a; color: white; }
+    .btn-success:hover { background: #15803d; }
+    .btn-secondary { background: white; border: 1px solid #d1d5db; }
+    .btn-secondary:hover { background: #f9fafb; }
+    .table-container {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      height: 384px;
+      overflow: auto;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      padding: 12px;
+      font-weight: 600;
+      color: #374151;
+      background: #f9fafb;
+      border-bottom: 1px solid #d1d5db;
+      position: sticky;
+      top: 0;
+    }
+    th.right { text-align: right; width: 96px; }
+    td {
+      padding: 12px;
+      font-size: 14px;
+      color: #1f2937;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    td.right { text-align: right; font-family: monospace; }
+    .empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #9ca3af;
+    }
+    @media (max-width: 1024px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 class="title">Receipt Data Parser</h1>
+      <p class="subtitle">Extract item descriptions and prices from receipt text</p>
+      <div class="button-group" style="margin-top: 12px;">
+        <a href="/files" class="btn btn-secondary">Saved Files</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2 class="panel-title">📤 Input Receipt Data</h2>
+        <textarea id="input" placeholder="Paste your receipt text here..."></textarea>
+        <div class="button-group">
+          <button class="btn btn-primary" onclick="parseData()">Parse Data</button>
+          <button class="btn btn-secondary" onclick="clearData()">Clear</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">📥 Parsed Results (<span id="count">0</span> items)</h2>
+        <div class="table-container" id="results">
+          <div class="empty">No data parsed yet. Paste receipt text and click Parse Data.</div>
+        </div>
+        <div class="button-group" id="actions" style="display: none;">
+          <button class="btn btn-success" onclick="exportCSV()">Export to CSV</button>
+          <button class="btn btn-success" onclick="saveCSVToServer()">Save to Server</button>
+          <button class="btn btn-secondary" onclick="copyData()">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let outputData = [];
+
+    async function parseData() {
+      const input = document.getElementById('input').value;
+      if (!input.trim()) return;
+
+      const response = await fetch('/api/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: input })
+      });
+
+      outputData = await response.json();
+      displayResults();
+    }
+
+    function displayResults() {
+      const resultsDiv = document.getElementById('results');
+      const countSpan = document.getElementById('count');
+      const actions = document.getElementById('actions');
+
+      countSpan.textContent = outputData.length;
+
+      if (outputData.length === 0) {
+        resultsDiv.innerHTML = '<div class="empty">No data parsed yet.</div>';
+        actions.style.display = 'none';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>Description</th><th class="right">Price</th></tr></thead><tbody>';
+      outputData.forEach(row => {
+        html += `<tr><td>${row.description}</td><td class="right">${row.price}</td></tr>`;
+      });
+      html += '</tbody></table>';
+      
+      resultsDiv.innerHTML = html;
+      actions.style.display = 'flex';
+    }
+
+    function clearData() {
+      document.getElementById('input').value = '';
+      outputData = [];
+      displayResults();
+    }
+
+    function buildCSV() {
+      let csv = 'Description,Price\n';
+      outputData.forEach(row => {
+        csv += `"${row.description}","${row.price}"\n`;
+      });
+      return csv;
+    }
+
+    function exportCSV() {
+      const csv = buildCSV();
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'receipt_data.csv';
+      a.click();
+    }
+
+    async function saveCSVToServer() {
+      if (outputData.length === 0) return;
+      const csv = buildCSV();
+      try {
+        const res = await fetch('/api/save-csv', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csv })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Save failed');
+        if (confirm('File saved. Open Saved Files page?')) {
+          window.location.href = '/files';
+        }
+      } catch (err) {
+        alert(err.message || 'Failed to save to server');
+      }
+    }
+
+    function copyData() {
+      let text = 'Description\tPrice\n';
+      outputData.forEach(row => {
+        text += `${row.description}\t${row.price}\n`;
+      });
+      navigator.clipboard.writeText(text);
+    }
+  </script>
+</body>
+</html>
