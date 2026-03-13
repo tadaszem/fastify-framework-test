@@ -2,7 +2,7 @@
   "name": "receipt-parser-fastify",
   "version": "1.0.0",
   "description": "",
-  "main": "app.js",
+  "main": "dist/app.js",
   "scripts": {
     "start": "tsx app.ts",
     "build": "tsc",
